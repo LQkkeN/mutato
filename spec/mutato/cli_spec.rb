@@ -205,6 +205,7 @@ RSpec.describe Mutato::CLI, :subprocess do
     let(:run) { FixtureRuns.run("list", "nowhere") }
 
     it_behaves_like "a refusal", "no such path: nowhere"
+
     it("says so in one line") { expect(run.stderr.lines.size).to eq(1) }
   end
 
