@@ -228,9 +228,10 @@ offsets such as `__LINE__ + 1`, and code outside methods.
 
 ## Limits
 
-One worker: a run takes as long as the tests it runs. An
-endless `def x = ...` comes out uncovered, and native extensions are
-invisible. A mutant can reach code the tests never did, such as the network.
+One worker: a run takes as long as the tests it runs. Native extensions are
+invisible. Code that runs inside a `TracePoint` comes out uncovered, as do the
+endless methods of a file loaded there: Ruby reports neither. A mutant can
+reach code the tests never did, such as the network.
 
 ## Licence
 

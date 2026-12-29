@@ -8,6 +8,9 @@ Notable changes for users of mutato. The format follows
 
 ### Fixed
 
+- An endless method, `def x = ...`, is judged by the tests that call it, where
+  it always came out uncovered.
+- An endless or one-line method that ends in a heredoc no longer stops mutato.
 - Tested code no longer comes out uncovered when it is a statement with a
   heredoc that starts with an interpolation, or, on Ruby 3.2 and 3.3, an arm of
   a ternary over several lines. On every Ruby, such an arm that no test takes is

@@ -21,7 +21,7 @@ RSpec.describe Mutato::Baseline do
   end
 
   it("finds each test that covers the lines once") {
-    expect(baseline.covering("lib/a.rb", [3, 4, 5])).to eq(%w[a b c])
+    expect(baseline.covering(%w[lib/a.rb:3 lib/a.rb:4 lib/a.rb:5])).to eq(%w[a b c])
   }
 
   it("gives the tests five times their time") { expect(baseline.budget(%w[a b], 10.0)).to eq(15.0) }
@@ -33,8 +33,8 @@ RSpec.describe Mutato::Baseline do
 
   it("knows a file the suite loaded") { expect(baseline).to be_loaded("lib/a.rb") }
   it("knows a file it did not") { expect(baseline).not_to be_loaded("lib/b.rb") }
-  it("knows a line booting ran") { expect(baseline).to be_booted("lib/a.rb", [2, 1]) }
-  it("knows the lines it did not") { expect(baseline).not_to be_booted("lib/a.rb", [2, 3]) }
+  it("knows a line booting ran") { expect(baseline).to be_booted(%w[lib/a.rb:2 lib/a.rb:1]) }
+  it("knows the lines it did not") { expect(baseline).not_to be_booted(%w[lib/a.rb:2 lib/a.rb:3]) }
 
   def prioritized(file)
     baseline.prioritize(%w[d c b a], file)

@@ -46,8 +46,8 @@ module Mutato
     def child_done; end
 
     # Child only.
-    def baseline(prefixes)
-      listener = CoverageListener.new(prefixes)
+    def baseline(hits)
+      listener = CoverageListener.new(hits)
       RSpec.configuration.reporter.register_listener(listener, *CoverageListener::EVENTS)
       quiet(fail_fast: false)
       Measure.new(status: run_all, **listener.tally.to_h)
