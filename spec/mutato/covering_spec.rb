@@ -73,11 +73,26 @@ RSpec.describe Mutato::Covering do
     end
   end
 
-  it "calls an endless method uncovered, never load-time" do
-    triple = Mutato::Generator.read(FixtureRuns.path("lib/more.rb")).mutations
-      .find { |mutation| mutation.subject.name == :triple }
-    file = triple.file
-    booted = baseline.with(loaded_files: Set[file], boot_lines: Set["#{file}:#{triple.line}"])
-    expect(described_class.new(triple, booted).absence).to eq(:uncovered)
+  context "with an endless method" do
+    let(:triple) do
+      Mutato::Generator.read(FixtureRuns.path("lib/more.rb")).mutations
+        .find { |mutation| mutation.subject.name == :triple }
+    end
+    let(:line) { "#{triple.file}:#{triple.line}" }
+    let(:loaded) { baseline.with(loaded_files: Set[triple.file], boot_lines: Set[line]) }
+
+    it "calls it uncovered when loading only defined it" do
+      expect(described_class.new(triple, loaded).absence).to eq(:uncovered)
+    end
+
+    it "calls it load-time when loading called it" do
+      called = loaded.with(boot_lines: Set["#{line}:call"])
+      expect(described_class.new(triple, called).absence).to eq(:"load-time")
+    end
+
+    it "finds the tests that call it, not those that load it" do
+      ran = loaded.with(line_map: { line => %w[loads], "#{line}:call" => [OneTestSuite::TEST] })
+      expect(described_class.new(triple, ran).ids).to eq([OneTestSuite::TEST])
+    end
   end
 end

@@ -75,7 +75,7 @@ module Mutato
           "delete statement `#{Nodes.compact(statement.slice)}`"
         )
         visitor.with_statement(statement) do
-          emit(:statement, change.covering(Nodes.extent(statement, source)))
+          emit(:statement, change.covering(Extent.bytes(statement, source)))
         end
       end
 

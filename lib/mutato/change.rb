@@ -29,14 +29,14 @@ module Mutato
       source.byteslice(offset, bytes)
     end
 
-    # Coverage marks a statement's first line only: continuation lines go by their statement.
+    # Coverage marks one line of a statement: the others go by it.
     def where(cursor)
-      span = (cursor.statement || node).location
+      span = Extent.lines(cursor.statement || node)
       {
         line: shown.start_line,
         col: shown.start_column + 1,
-        start_line: span.start_line,
-        end_line: span.end_line,
+        start_line: span.begin,
+        end_line: span.end,
         outer_lines: cursor.outer_lines(node)
       }
     end

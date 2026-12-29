@@ -17,8 +17,8 @@ module Mutato
       stems.reject(&:empty?)
     end
 
-    def covering(path, lines)
-      ids = lines.flat_map { |line| line_map.fetch("#{path}:#{line}", []) }
+    def covering(keys)
+      ids = keys.flat_map { |key| line_map.fetch(key, []) }
       ids.uniq
     end
 
@@ -30,8 +30,8 @@ module Mutato
       loaded_files.include?(path)
     end
 
-    def booted?(path, lines)
-      lines.any? { |line| boot_lines.include?("#{path}:#{line}") }
+    def booted?(keys)
+      keys.any? { |key| boot_lines.include?(key) }
     end
 
     # Named tests kill soonest; baseline order keeps order-dependent suites working.

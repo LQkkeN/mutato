@@ -17,10 +17,10 @@ module Mutato
     :replacement,
     :description
   ) do
-    # The span starts below the def line, which runs at load; a one-liner's is empty: uncovered.
+    # The span starts below a def line, which runs at load; a one-liner's is empty: uncovered.
     def self.control(subject)
       location = subject.node.location
-      first = location.start_line
+      first = subject.line
       new(
         id: "control-#{subject.qualified.tr("/", "_")}",
         file: subject.file,
@@ -28,7 +28,7 @@ module Mutato
         genre: :control,
         line: first,
         col: 1,
-        start_line: first + 1,
+        start_line: subject.endless? ? first : first + 1,
         end_line: location.end_line,
         outer_lines: nil,
         offset: location.start_offset,
@@ -53,10 +53,11 @@ module Mutato
       start_line..end_line
     end
 
-    # Its lines as the coverage line map names them.
-    def line_keys
+    # What in the line map tells that a test ran these lines.
+    def line_keys(lines = span)
       path = File.expand_path(file)
-      span.map { |number| "#{path}:#{number}" }
+      keys = subject.told_by_line(lines).map { |number| "#{path}:#{number}" }
+      subject.told_by_call?(lines) ? [*keys, Calls.key(path, subject.line)] : keys
     end
 
     def record(ids)
@@ -83,8 +84,8 @@ module Mutato
     def mutated_source(file_source)
       mutated = apply(file_source)
       delta = replacement.bytesize - bytes
-      location = subject.node.location
-      mutated.b[location.start_offset, location.length + delta].force_encoding(file_source.encoding)
+      start, length = Extent.bytes(subject.node, file_source)
+      mutated.b[start, length + delta].force_encoding(file_source.encoding)
     end
   end
   public_constant :Mutation

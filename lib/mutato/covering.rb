@@ -5,24 +5,18 @@ module Mutato
     def initialize(mutation, baseline)
       @mutation = mutation
       @baseline = baseline
-      @path = File.expand_path(mutation.file)
     end
 
     def ids
-      ids = stored? ? [] : @baseline.covering(@path, lines)
+      ids = stored? ? [] : @baseline.covering(@mutation.line_keys(lines))
       @baseline.prioritize(ids, @mutation.file)
     end
 
     def absence
-      return :unloaded unless @baseline.loaded?(@path)
-      # An endless def gets no line event when called.
-      return :uncovered if @mutation.subject.node.equal_loc
+      return :unloaded unless @baseline.loaded?(File.expand_path(@mutation.file))
 
-      if @baseline.booted?(@path, stored? ? holding : lines)
-        :"load-time"
-      else
-        :uncovered
-      end
+      booted = @baseline.booted?(@mutation.line_keys(stored? ? holding : lines))
+      booted ? :"load-time" : :uncovered
     end
 
     private
@@ -39,7 +33,7 @@ module Mutato
     end
 
     def stored?
-      @mutation.outer_lines && @baseline.covering(@path, holding).empty?
+      @mutation.outer_lines && @baseline.covering(@mutation.line_keys(holding)).empty?
     end
   end
 end

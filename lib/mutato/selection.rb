@@ -75,11 +75,13 @@ module Mutato
 
     def narrowed
       all = generators.flat_map(&:mutations).select { |mutation| @options.genre?(mutation.genre) }
-      @options.diff ? all.select { |mutation| diff.touches?(mutation.file, mutation.span) } : all
+      @options.diff ? touched(all) : all
     end
 
-    def diff
+    # The diff is read though there may be nothing to choose from: one that cannot be must stop.
+    def touched(mutations)
       @diff ||= Diff.read(@options.diff)
+      mutations.select { |mutation| @diff.touches?(mutation.file, mutation.span) }
     end
 
     def without_methods

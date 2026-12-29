@@ -8,14 +8,14 @@ module Mutato
       @selection = selection
       @console = console
       @output = nil
-      @adapter = selection.options.minitest? ? MinitestAdapter : RSpecAdapter
+      @hits = Hits.new(selection.prefixes, Calls.new(selection.subjects))
     end
 
     # A run that ends while booting still ends the framework's way.
     def suite(todo)
-      built(todo)
+      @hits.calls.traced { built(todo) }
     rescue Abort
-      @adapter.suite_done
+      adapter.suite_done
       raise
     end
 
@@ -24,15 +24,24 @@ module Mutato
     # Most of the tests that run the chosen mutants' lines must pass.
     def built(todo)
       booted
-      # What booting executed, before any test ran.
-      executed = Coverage.peek_result
+      loaded = before_tests
       started = Clock.now
       measured = describe(measure, started, todo.flat_map(&:line_keys))
-      Suite.new(adapter: @adapter, baseline: baseline(measured, executed), options:, output:)
+      Suite.new(adapter:, baseline: baseline(measured, loaded), options:, output:)
+    end
+
+    # What booting loaded and executed.
+    def before_tests
+      executed = Coverage.peek_result
+      { loaded_files: executed.keys.to_set, boot_lines: @hits.take(@hits.own(executed)).to_set }
     end
 
     def options
       @selection.options
+    end
+
+    def adapter
+      options.minitest? ? MinitestAdapter : RSpecAdapter
     end
 
     def output
@@ -41,13 +50,13 @@ module Mutato
 
     def booted
       started = Clock.now
-      @adapter.boot(options.test_args)
+      adapter.boot(options.test_args)
       Mutato.config.run_hooks(:after_boot)
       report_boot(started)
     end
 
     def report_boot(started)
-      count = @adapter.locations.size
+      count = adapter.locations.size
       @console.say(
         format(
           "boot: %<seconds>.2fs, %<count>d tests loaded",
@@ -55,7 +64,7 @@ module Mutato
           count:
         )
       )
-      @console.die("test files failed to load, see the error above") if @adapter.load_failed?
+      @console.die("test files failed to load, see the error above") if adapter.load_failed?
       @console.die(no_tests) if count.zero?
     end
 
@@ -67,7 +76,7 @@ module Mutato
     def measure
       log = output.log_path("baseline")
       Mutato.config.run_hooks(:before_mutant)
-      check(Child.run(log:) { @adapter.baseline(@selection.prefixes) }, log)
+      check(Child.run(log:) { adapter.baseline(@hits) }, log)
     end
 
     def check(measured, log)
@@ -90,22 +99,10 @@ module Mutato
       @console.say("baseline: #{failed.size} failing tests excluded: #{failed.first(5)}")
     end
 
-    def baseline(measured, executed)
-      # With autoloading, a file may load first in a test.
-      loaded = executed.keys.to_set.merge(measured.seen)
-      measured.baseline(
-        locations: @adapter.locations,
-        boot_lines: boot_lines(executed),
-        loaded_files: loaded
-      )
-    end
-
-    def boot_lines(executed)
-      prefixes = @selection.prefixes
-      hits = executed.flat_map do |path, data|
-        path.start_with?(*prefixes) ? Hits.keys(path, data) : []
-      end
-      hits.to_set
+    # With autoloading, a file may load first in a test.
+    def baseline(measured, loaded)
+      loaded_files = loaded.fetch(:loaded_files) | measured.seen
+      measured.baseline(locations: adapter.locations, **loaded, loaded_files:)
     end
   end
 end

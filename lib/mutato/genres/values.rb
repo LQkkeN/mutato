@@ -24,7 +24,7 @@ module Mutato
 
         guesses(body.body.last).each do |value|
           description = "replace body of #{visitor.subject} with #{value}"
-          emit(:value, Change.whole(body, value, description).covering(Nodes.extent(body, source)))
+          emit(:value, Change.whole(body, value, description).covering(Extent.bytes(body, source)))
         end
       end
 

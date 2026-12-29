@@ -6,6 +6,30 @@ Notable changes for users of mutato. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `run` exits 2 also when no test reaches a mutant: uncovered, load-time or
+  unloaded. They used to exit 0, so a suite that ran no test at all passed.
+  They are listed under `UNREACHED`, and `--format` reports them. Accept known
+  ones with `Mutato.skip`.
+- `--diff` stops with exit 1 at text that is not a unified diff, a diff that
+  ends inside a hunk or right after a file's name, and paths that are not in the
+  current directory. They used to select nothing and exit 0.
+- The step summary's table names each mutant's outcome.
+
+### Fixed
+
+- `--diff` reads the names git quotes, such as those with an accent, and names
+  without a prefix below a directory called `a`, `b`, `c`, `i`, `o` or `w`. It no
+  longer takes an added line that starts with `++ ` for a file header.
+- An endless method, `def x = ...`, is judged by the tests that call it, where
+  it always came out uncovered.
+- An endless or one-line method that ends in a heredoc no longer stops mutato.
+- Tested code no longer comes out uncovered when it is a statement with a
+  heredoc that starts with an interpolation, or, on Ruby 3.2 and 3.3, an arm of
+  a ternary over several lines. On every Ruby, such an arm that no test takes is
+  now missed, as on one line, where it was uncovered.
+
 ## [0.2.1] - 2026-10-05
 
 ### Security

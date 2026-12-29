@@ -68,9 +68,9 @@ $ bundle exec mutato run lib --only 4c1d0b45c1fc,5315afcd609d,efc60b287f00
 results: caught 3
 ```
 
-The exit code is 2 while anything is missed. An id stays the same while its
-method is unchanged and the path is written the same way (`lib` and `./lib`
-differ).
+The exit code is 2 while anything is missed, or no test runs it at all. An id
+stays the same while its method is unchanged and the path is written the same
+way (`lib` and `./lib` differ).
 
 ## See what would be tried
 
@@ -92,8 +92,11 @@ bundle exec mutato run lib --diff changes.diff
 ```
 
 Any unified diff works; mutato never calls a version control system itself.
-It reads the diff's paths from the current directory, so from a subdirectory
-of the repository use `git diff --relative`.
+It reads the diff's paths from the current directory and stops when one of
+them is not there: from a subdirectory of the repository use
+`git diff --relative`, and name the paths where only some are checked out, as
+in `git diff -U0 origin/main -- lib`. It also stops at a diff it cannot read,
+such as a merge's combined one.
 
 ## On a GitHub pull request
 
@@ -106,9 +109,10 @@ of the repository use `git diff --relative`.
   shell: bash          # pipefail: a failing git diff fails the step
 ```
 
-Survivors show as warnings on the changed lines, timeouts as notices, and a
-table of survivors goes into the step summary. Elsewhere, `--format plain`
-prints lines that editors and CI systems parse:
+Survivors, and mutants no test runs, show as warnings on the changed lines,
+timeouts as notices, and a table of both goes into the step summary.
+Elsewhere, `--format plain` prints lines that editors and CI systems parse,
+with `uncovered`, say, in place of `survived`:
 
 ```
 lib/shop/price.rb:9:34: survived: drop `0`
@@ -188,9 +192,10 @@ Other options: `--out DIR` (default `mutato.out`), `--timeout-min SECONDS`
 
 ## Reading the results
 
-`mutato.out/missed.txt` is the list to act on. Every other outcome has a list
-too, `outcomes.json` holds all of them, and `logs/` has one log per mutant
-with whatever the tests printed, capped at 1 MB.
+`mutato.out/missed.txt` is the list to act on, then `uncovered.txt`,
+`load-time.txt` and `unloaded.txt`. Every other outcome has a list too,
+`outcomes.json` holds all of them, and `logs/` has one log per mutant with
+whatever the tests printed, capped at 1 MB.
 
 | outcome | meaning |
 |---|---|
@@ -205,9 +210,10 @@ with whatever the tests printed, capped at 1 MB.
 | overwritten | the tests redefined the method, as a code reloader does |
 | unviable | the mutant did not load |
 
-Exit codes: 2 when a mutant is missed or unjudged, 3 when there is nothing to
-mutate (0 with `--diff`), 1 on errors, otherwise 0. `control` exits 1 when a
-method fails and 3 when no test ran any.
+Exit codes: 2 when a mutant is missed or unjudged, or when no test reaches it:
+uncovered, load-time or unloaded. 3 when there is nothing to mutate (0 with
+`--diff`), 1 on errors, otherwise 0. `control` exits 1 when a method fails and
+3 when no test ran any.
 
 ## What it changes
 
@@ -228,9 +234,10 @@ offsets such as `__LINE__ + 1`, and code outside methods.
 
 ## Limits
 
-One worker: a run takes as long as the tests it runs. An
-endless `def x = ...` comes out uncovered, and native extensions are
-invisible. A mutant can reach code the tests never did, such as the network.
+One worker: a run takes as long as the tests it runs. Native extensions are
+invisible. Code that runs inside a `TracePoint` comes out uncovered, as do the
+endless methods of a file loaded there: Ruby reports neither. A mutant can
+reach code the tests never did, such as the network.
 
 ## Licence
 

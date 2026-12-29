@@ -25,6 +25,45 @@ RSpec.describe Mutato::Mutation do
     expect(minus.mutated_source(source)).to eq("def add(a, b)\n      a - b\n    end")
   end
 
+  it "names the line of an ordinary method on one line" do
+    one_line = Mutato::Generation.new("a.rb", "def a(b); b + 1; end\n").generator.mutations.first
+    expect(one_line.line_keys).to eq([File.expand_path("a.rb:1")])
+  end
+
+  context "with an endless method" do
+    let(:endless) { FixtureRuns.path("../reached/lib/endless.rb") }
+    let(:in_method) { Mutato::Generator.read(endless).mutations.group_by { |mutation| mutation.subject.name } }
+
+    def keys(name, description)
+      in_method.fetch(name).find { |mutation| mutation.description == description }
+        .line_keys
+        .map { |key| key.delete_prefix("#{File.expand_path(endless)}:") }
+    end
+
+    it "names its call for its own line" do
+      expect(keys(:one_line, "replace `+` with `-`")).to eq(%w[6:call])
+    end
+
+    it "names its call beside the first line of its body" do
+      expect(keys(:two_lines, "replace `-` with `+`")).to eq(%w[9 8:call])
+    end
+
+    it "names only the lines of a statement below" do
+      expect(keys(:branches, "replace `+` with `-`")).to eq(%w[23])
+    end
+
+    it "spans it whole as a control" do
+      control = described_class.control(in_method.fetch(:one_line).first.subject)
+      expect(control.span).to eq(6..6)
+    end
+
+    it "gives its source with the heredoc below it" do
+      times = in_method.fetch(:heredoc).last
+      expect(times.mutated_source(File.read(endless)))
+        .to eq("def heredoc(a) = <<~TEXT\n      \#{a / 8}\n    TEXT")
+    end
+  end
+
   it "starts its outcome from what it is and the tests that cover it" do
     expect(minus.record(%w[t1])).to include(
       id: minus.id,

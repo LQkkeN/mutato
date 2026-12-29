@@ -103,17 +103,17 @@ module Mutato
     end
 
     # Child only. after_run's time counts as hooks', as every run repeats it.
-    def baseline(prefixes)
-      tally = Tally.fresh
-      @tests.each_key { |id| measure(id, tally, prefixes) }
+    def baseline(hits)
+      tally = Tally.fresh(hits)
+      @tests.each_key { |id| measure(id, tally) }
       child_done
       Measure.new(**tally.to_h, status: tally.status)
     end
 
-    def measure(id, tally, prefixes)
+    def measure(id, tally)
       started = Clock.now
       result = run_one(id)
-      tally.finish(id, Clock.since(started), tally.read(prefixes))
+      tally.finish(id, Clock.since(started), tally.read)
       tally.failed << id unless passed?(result)
     end
 

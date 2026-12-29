@@ -58,8 +58,10 @@ RSpec.describe Mutato::MinitestAdapter do
   end
 
   describe ".baseline" do
-    let(:tally) { Mutato::Tally.new(Hash.new { |hash, key| hash[key] = [] }, {}, [], Set.new, 0) }
-    let(:measure) { printing { described_class.baseline([fixture]) } }
+    let(:tally) do
+      Mutato::Tally.new(nil, Hash.new { |hash, key| hash[key] = [] }, {}, [], Set.new, 0)
+    end
+    let(:measure) { printing { described_class.baseline(nil) } }
 
     before do
       allow(Mutato::Tally).to receive(:fresh).and_return(tally)

@@ -9,34 +9,27 @@ module Mutato
 
     attr_reader :tally
 
-    def initialize(prefixes)
-      @prefixes = prefixes
-      @tally = Tally.fresh
+    def initialize(hits)
+      @tally = Tally.fresh(hits)
       @hooks = GroupHooks.new
       @started = Clock.now
     end
 
     def example_group_started(_notification)
-      @hooks.credit_suite(@tally.line_map) { read_hits }
+      @hooks.credit_suite(@tally.line_map) { @tally.read }
       @hooks.expect_hooks
     end
 
     def example_started(notification)
       @started = Clock.now
-      @hooks.credit(notification.example.example_group, @tally.line_map) { read_hits }
+      @hooks.credit(notification.example.example_group, @tally.line_map) { @tally.read }
     end
 
     def example_finished(notification)
       example = notification.example
       id = example.id
-      @tally.finish(id, Clock.since(@started), read_hits)
+      @tally.finish(id, Clock.since(@started), @tally.read)
       @tally.failed << id if example.execution_result.status == :failed
-    end
-
-    private
-
-    def read_hits
-      @tally.read(@prefixes)
     end
   end
 end

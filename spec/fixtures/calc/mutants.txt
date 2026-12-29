@@ -37,8 +37,8 @@ ab67316f235d  lib/calc.rb:56:11: [element] drop `2`  (Fixture::Calc#secret)  lin
 8181fc4c7209  lib/edge.rb:6:9: [element] drop `2`  (Fixture::Edge#codes)  lines 4-7
 dcd4b5afbcf9  lib/edge.rb:11:7: [value] replace body of Fixture::Edge#guarded with nil  (Fixture::Edge#guarded)  lines 11-15
 aa994c10550a  lib/edge.rb:11:7: [value] replace body of Fixture::Edge#guarded with ""  (Fixture::Edge#guarded)  lines 11-15
-2307c546b2e1  lib/edge.rb:11:7: [statement] delete statement `raise ArgumentError, <<~MSG if x.nil?`  (Fixture::Edge#guarded)  lines 11-11
-46fbf59aaca2  lib/edge.rb:11:38: [condition] replace condition `x.nil?` with true  (Fixture::Edge#guarded)  lines 11-11
+2307c546b2e1  lib/edge.rb:11:7: [statement] delete statement `raise ArgumentError, <<~MSG if x.nil?`  (Fixture::Edge#guarded)  lines 11-13
+46fbf59aaca2  lib/edge.rb:11:38: [condition] replace condition `x.nil?` with true  (Fixture::Edge#guarded)  lines 11-13
 2d5ce9337624  lib/edge.rb:19:7: [value] replace body of Fixture::Edge#cached with nil  (Fixture::Edge#cached)  lines 19-21
 ad213591adce  lib/edge.rb:19:25: [condition] replace condition `@cached` with true  (Fixture::Edge#cached)  lines 19-19
 988faa0ef4c9  lib/edge.rb:25:7: [value] replace body of Fixture::Edge#checked with nil  (Fixture::Edge#checked)  lines 25-27
@@ -48,7 +48,7 @@ e505969e0b0b  lib/edge.rb:27:24: [swap-method] replace `.first` with `.last`  (F
 4f25560d4d7a  lib/edge.rb:31:28: [condition] replace condition `@known.nil?` with false  (Fixture::Edge#known)  lines 31-31
 93bf42efecfe  lib/edge.rb:33:22: [swap-method] replace `.last` with `.first`  (Fixture::Edge#known)  lines 33-33
 626ead0e5f96  lib/edge.rb:37:7: [value] replace body of Fixture::Edge#shout with nil  (Fixture::Edge#shout)  lines 37-40
-b360ca073425  lib/edge.rb:37:7: [statement] delete statement `message = <<~MSG`  (Fixture::Edge#shout)  lines 37-37
+b360ca073425  lib/edge.rb:37:7: [statement] delete statement `message = <<~MSG`  (Fixture::Edge#shout)  lines 37-39
 c5f10b853ccf  lib/more.rb:6:7: [value] replace body of Fixture::Thing#z with nil  (Fixture::Thing#z)  lines 6-6
 8c326375eeed  lib/more.rb:6:7: [value] replace body of Fixture::Thing#z with 0  (Fixture::Thing#z)  lines 6-6
 85afb1e3ae58  lib/more.rb:12:7: [value] replace body of Fixture::Util.u with nil  (Fixture::Util.u)  lines 12-12

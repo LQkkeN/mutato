@@ -6,8 +6,8 @@ module Mutato
     SUMMARY = <<~MARKDOWN
       ## mutato: %<count>d survivors
 
-      | where | mutant |
-      |---|---|
+      | where | mutant | outcome |
+      |---|---|---|
       %<rows>s
     MARKDOWN
     private_constant :FORMATS, :SUMMARY
@@ -19,20 +19,25 @@ module Mutato
 
     def self.line(outcome)
       file, line, col, description = outcome.fetch_values(:file, :line, :col, :description)
-      "#{file}:#{line}:#{col}: survived: #{description}"
+      "#{file}:#{line}:#{col}: #{verdict(outcome)}: #{description}"
     end
 
-    def self.step_summary(missed)
-      path = ENV.fetch("GITHUB_STEP_SUMMARY", nil)
-      return unless path && missed.any?
+    def self.verdict(outcome)
+      Mode.unreached?(outcome) ? outcome.fetch(:outcome) : "survived"
+    end
 
-      rows = missed.map { |outcome| row(*outcome.fetch_values(:file, :line, :description)) }
-      File.write(path, format(SUMMARY, count: missed.size, rows: rows.join("\n")), mode: "a")
+    def self.step_summary(survivors)
+      path = ENV.fetch("GITHUB_STEP_SUMMARY", nil)
+      return unless path && survivors.any?
+
+      rows = survivors.map { |outcome| row(outcome) }
+      File.write(path, format(SUMMARY, count: survivors.size, rows: rows.join("\n")), mode: "a")
     end
 
     # GitHub splits table cells on every pipe, inside backticks too, unless escaped.
-    def self.row(file, line, description)
-      "| `#{file}:#{line}` | #{description.gsub("|", "\\|")} |"
+    def self.row(outcome)
+      file, line, description = outcome.fetch_values(:file, :line, :description)
+      "| `#{file}:#{line}` | #{description.gsub("|", "\\|")} | #{verdict(outcome)} |"
     end
 
     def initialize(console)
@@ -45,17 +50,21 @@ module Mutato
     end
 
     def github(outcomes)
-      missed = Mode.missed(outcomes)
-      missed.each { |outcome| @console.out(Annotations.command("warning", "survived", outcome)) }
+      survivors = Mode.survivors(outcomes)
+      survivors.each { |outcome| warning(outcome) }
       notices(outcomes)
-      Annotations.step_summary(missed)
+      Annotations.step_summary(survivors)
     end
 
     def plain(outcomes)
-      Mode.missed(outcomes).each { |outcome| @console.out(Annotations.line(outcome)) }
+      Mode.survivors(outcomes).each { |outcome| @console.out(Annotations.line(outcome)) }
     end
 
     private
+
+    def warning(outcome)
+      @console.out(Annotations.command("warning", Annotations.verdict(outcome), outcome))
+    end
 
     def notices(outcomes)
       timeouts = outcomes.select { |outcome| outcome.fetch(:outcome) == :timeout }
