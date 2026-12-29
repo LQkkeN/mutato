@@ -92,8 +92,11 @@ bundle exec mutato run lib --diff changes.diff
 ```
 
 Any unified diff works; mutato never calls a version control system itself.
-It reads the diff's paths from the current directory, so from a subdirectory
-of the repository use `git diff --relative`.
+It reads the diff's paths from the current directory and stops when one of
+them is not there: from a subdirectory of the repository use
+`git diff --relative`, and name the paths where only some are checked out, as
+in `git diff -U0 origin/main -- lib`. It also stops at a diff it cannot read,
+such as a merge's combined one.
 
 ## On a GitHub pull request
 

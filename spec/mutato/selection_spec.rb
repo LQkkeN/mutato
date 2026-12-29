@@ -131,6 +131,12 @@ RSpec.describe Mutato::Selection do
       allow(Mutato::Generator).to receive(:read).with("nowhere.rb").and_return(generator)
     end
 
+    it "still refuses a diff that cannot be read" do
+      with_diff = described_class.new(paths, Mutato::Options.parse(["--diff", "mutants.txt"]))
+      expect { with_diff.mutations }
+        .to raise_error(Mutato::Abort, /no unified diff/)
+    end
+
     it "says so" do
       expect(selection.summary([])).to eq(
         [
