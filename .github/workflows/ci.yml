@@ -12,6 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  BUNDLE_FROZEN: true
+
 jobs:
   test:
     name: Ruby ${{ matrix.ruby }}
@@ -30,3 +33,22 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - run: bundle exec rake
+
+  # The jobs above see only the last commit; a bisect needs each to pass.
+  commits:
+    name: Every commit
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@f884dc15baee04711bdc8ba045734660bee089a8 # v1.350.0
+        with:
+          bundler-cache: true
+      - run: |
+          git rebase --exec 'bundle install --quiet && bundle exec rake' \
+            --keep-base --rebase-merges "origin/$GITHUB_BASE_REF"

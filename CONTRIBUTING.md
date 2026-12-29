@@ -10,6 +10,9 @@ checks the gems for known vulnerabilities, which needs the network, and the
 license of those mutato depends on. All of it must pass, with no surviving
 mutant. CI runs it on Ruby 3.2, 3.3, 3.4, 4.0 and 4.1.
 
+On one Ruby, CI also runs it on every commit of a pull request, not only the
+last.
+
 When a change to the generator changes what it makes of the fixture, the
 recorded listing fails. Record it again and review the diff:
 
