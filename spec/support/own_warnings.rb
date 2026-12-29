@@ -3,8 +3,7 @@
 # Ruby's warnings from mutato's own code and specs fail the run; the gems' only print.
 module OwnWarnings
   ROOT = File.expand_path("../..", __dir__)
-  OWN = %w[lib exe spec].map { |dir| File.join(ROOT, dir, "") }
-    .freeze
+  OWN = %w[lib exe spec].map { |dir| File.join(ROOT, dir, "") }.freeze
   FIXTURES = File.join(ROOT, "spec", "fixtures", "")
   private_constant :ROOT, :OWN, :FIXTURES
 

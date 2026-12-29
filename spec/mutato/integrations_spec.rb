@@ -18,8 +18,7 @@ RSpec.describe Mutato::Integrations do
   it "disconnects Sequel's databases before a fork" do
     database = sequel_database.new(false)
     stub_const("Sequel::DATABASES", [database])
-    expect { described_class.before_fork }
-      .to change(database, :disconnected).to(true)
+    expect { described_class.before_fork }.to change(database, :disconnected).to(true)
   end
 
   it "readies Active Record's pools before a fork" do

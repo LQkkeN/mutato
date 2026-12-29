@@ -81,8 +81,7 @@ RSpec.describe Mutato::Session do
 
   shared_examples "an early end" do |code, message|
     it "ends the run with exit #{code} and says why" do
-      expect { session.call }
-        .to raise_error(having_attributes(code:, message:))
+      expect { session.call }.to raise_error(having_attributes(code:, message:))
     end
   end
 

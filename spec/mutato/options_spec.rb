@@ -11,9 +11,7 @@ RSpec.describe Mutato::Options do
   end
 
   it "leaves the paths in argv" do
-    expect { options }
-      .to change { argv }
-      .to(%w[lib app])
+    expect { options }.to change { argv }.to(%w[lib app])
   end
 
   it("reads the spec arguments") { expect(options.test_args).to eq(%w[spec/unit]) }

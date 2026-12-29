@@ -23,8 +23,7 @@ module Mutato
 
     # Of the tests that run these lines, whether most fail: too few would be left to judge.
     def mostly_failed?(keys)
-      ids = keys.flat_map { |key| line_map.fetch(key, []) }
-        .uniq
+      ids = keys.flat_map { |key| line_map.fetch(key, []) }.uniq
       (ids & failed).size * 2 > ids.size
     end
 

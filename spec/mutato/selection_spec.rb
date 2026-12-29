@@ -133,8 +133,7 @@ RSpec.describe Mutato::Selection do
 
     it "still refuses a diff that cannot be read" do
       with_diff = described_class.new(paths, Mutato::Options.parse(["--diff", "mutants.txt"]))
-      expect { with_diff.mutations }
-        .to raise_error(Mutato::Abort, /no unified diff/)
+      expect { with_diff.mutations }.to raise_error(Mutato::Abort, /no unified diff/)
     end
 
     it "says so" do

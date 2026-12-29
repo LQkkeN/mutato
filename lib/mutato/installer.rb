@@ -119,8 +119,7 @@ module Mutato
       nestings = @subject.chain.filter_map(&:last).reduce([Object]) do |found, part|
         found << found.last.const_get(part)
       end
-      nestings.reverse.find { |mod| mod.const_defined?(name) }
-        .const_get(name)
+      nestings.reverse.find { |mod| mod.const_defined?(name) }.const_get(name)
     end
 
     def visibility_of(owner)

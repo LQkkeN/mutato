@@ -30,8 +30,7 @@ RSpec.describe Mutato::MinitestAdapter do
     it("loads the files") { expect(described_class).not_to be_load_failed }
 
     it "says why a file fails to load" do
-      expect { described_class.take([broken]) }
-        .to output(/broken on purpose/).to_stderr
+      expect { described_class.take([broken]) }.to output(/broken on purpose/).to_stderr
     end
 
     it "remembers that a file failed to load" do
@@ -81,8 +80,7 @@ RSpec.describe Mutato::MinitestAdapter do
     end
 
     it "prints the failure" do
-      expect { measure }
-        .to change(printed, :string).to(/on purpose/)
+      expect { measure }.to change(printed, :string).to(/on purpose/)
     end
 
     it "credits every test with the lines it ran" do
@@ -116,8 +114,7 @@ RSpec.describe Mutato::MinitestAdapter do
     end
 
     it "prints the failure" do
-      expect { failing }
-        .to change(printed, :string).to(/test_fails.*on purpose/m)
+      expect { failing }.to change(printed, :string).to(/test_fails.*on purpose/m)
     end
 
     it "runs a test inside its class's hooks, as before_all is" do
@@ -162,15 +159,13 @@ RSpec.describe Mutato::MinitestAdapter do
 
     it "does nothing where minitest never loaded" do
       hide_const("Minitest")
-      expect { described_class.suite_done }
-        .not_to output.to_stderr
+      expect { described_class.suite_done }.not_to output.to_stderr
     end
 
     it "reports a failing block instead of raising" do
       failing = [-> { raise "gone" }]
       allow(Minitest).to receive(:class_variable_get).with(:@@after_run).and_return(failing)
-      expect { described_class.suite_done }
-        .to output(/Minitest.after_run: .*gone/m).to_stderr
+      expect { described_class.suite_done }.to output(/Minitest.after_run: .*gone/m).to_stderr
     end
   end
 
@@ -208,9 +203,7 @@ RSpec.describe Mutato::MinitestAdapter do
     end
 
     it "keeps autorun turning on deprecation warnings" do
-      expect { Minitest.autorun }
-        .to change { Warning[:deprecated] }
-        .to(true)
+      expect { Minitest.autorun }.to change { Warning[:deprecated] }.to(true)
     end
 
     it("fixes the seed") { expect(Minitest.seed).to eq(0) }
