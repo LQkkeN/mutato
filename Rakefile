@@ -1,19 +1,80 @@
 # frozen_string_literal: true
 
 require "bundler/gem_tasks"
+require "open3"
 require "reek/rake/task"
 require "rspec/core/rake_task"
 require "rubocop/rake_task"
+require "yaml"
 
-SOURCES = FileList["lib/**/*.rb", "exe/*", "spec/**/*.rb"].exclude("spec/fixtures/**/*")
+SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
+  .exclude("spec/fixtures/**/*")
 
 # The fixture project's own specs are run by mutato, not by rake.
 RSpec::Core::RakeTask.new(:spec) do |task|
   task.exclude_pattern = "spec/fixtures/**/*_spec.rb"
 end
-RuboCop::RakeTask.new
+RuboCop::RakeTask.new do |task|
+  # Otherwise a .rubocop.yml further down decides for the files beside it.
+  task.options = %w[--config .rubocop.yml]
+end
 Reek::Rake::Task.new do |task|
   task.source_files = SOURCES
+end
+
+# What the gate checks that the tools do not check themselves.
+module Gate
+  # Each cop or department with each file it excludes. A pattern that matches none stays itself.
+  def self.exclusions(config, inspected)
+    config.except("AllCops").flat_map do |cop, settings|
+      patterns = settings.is_a?(Hash) ? settings.fetch("Exclude", []) : []
+      patterns.flat_map { |pattern| [cop].product(files_of(pattern, inspected)) }
+    end
+  end
+
+  # A glob also matches folders, and files RuboCop never reads.
+  def self.files_of(pattern, inspected)
+    files = Dir.glob(pattern) & inspected
+    files.empty? ? [pattern] : files
+  end
+
+  def self.files_inspected
+    command = %w[bundle exec rubocop --config .rubocop.yml --list-target-files]
+    files, = Open3.capture2(*command)
+    files.lines(chomp: true)
+  end
+
+  # Whether the cop fires in path when the cop's own Exclude is dropped. The copy sits beside the
+  # original, as RuboCop reads paths relative to the config file. It exits 1 on an offense and 2
+  # when it could not run, such as on a file that is gone.
+  def self.fires_without_exclusion?(config, cop, path)
+    check = ".rubocop-exclusions.yml"
+    File.write(check, YAML.dump(config.merge(cop => config.fetch(cop).except("Exclude"))))
+    _, status = Open3.capture2("bundle", "exec", "rubocop", "-c", check, "--only", cop, path)
+    status.exitstatus == 1
+  ensure
+    FileUtils.rm_f(check)
+  end
+end
+
+# RuboCop reports neither a file it leaves out, nor an exclusion that stopped being needed.
+desc "Check that RuboCop reads every file, and that each file a cop excludes still breaks it"
+task :exclusions do
+  # It wins over the config too, and may hold --only.
+  abort "move the options in .rubocop into .rubocop.yml" if File.exist?(".rubocop")
+
+  inspected = Gate.files_inspected
+  unread = SOURCES.to_a - inspected
+  abort "RuboCop leaves out #{unread.join(", ")}: mend AllCops or SOURCES" if unread.any?
+
+  config = YAML.load_file(".rubocop.yml")
+  abort "move what .rubocop.yml inherits into it" if config.keys.grep(/\Ainherit_(?:from|gem)/).any?
+
+  Gate.exclusions(config, inspected).each do |cop, path|
+    next if inspected.include?(path) && Gate.fires_without_exclusion?(config, cop, path)
+
+    abort "#{cop} does not fire in #{path}: remove the exclusion"
+  end
 end
 
 desc "Check for duplicated code"
@@ -35,4 +96,4 @@ task :mutants do
   ruby "exe/mutato", "run", "lib", "--spec", specs
 end
 
-task default: %i[spec rubocop reek flay mutants]
+task default: %i[spec rubocop exclusions reek flay mutants]
