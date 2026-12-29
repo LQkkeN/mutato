@@ -6,6 +6,8 @@ Notable changes for users of mutato. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Changed
 
 - `run` exits 2 also when no test reaches a mutant: uncovered, load-time or
