@@ -5,7 +5,9 @@ source "https://rubygems.org"
 gemspec
 
 group :development do
+  gem "bundler-audit", "~> 0.9", require: false
   gem "flay", "~> 2.14", require: false
+  gem "license_finder", "~> 7.2", require: false
   gem "minitest", "~> 6.1"
   gem "rake", "~> 13.0"
   gem "reek", "~> 6.5", require: false

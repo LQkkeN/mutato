@@ -12,6 +12,8 @@ SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
   .exclude("spec/fixtures/**/*")
 # Today's count: raise it with the specs.
 EXAMPLES = 690
+# Just below today's 1632: the database rarely shrinks.
+ADVISORIES = 1600
 # Each wins over the project's own options, and may hold --dry-run or --only.
 %w[SPEC_OPTS RUBOCOP_OPTS REEK_CFG REEK_OPTS REEK_SRC].each { |name| ENV.delete(name) }
 
@@ -76,6 +78,21 @@ module Gate
   ensure
     FileUtils.rm_f(check)
   end
+
+  # Every name of the advisories bundle-audit finds when told to ignore none.
+  def self.advisories_found
+    results = Bundler::Audit::Scanner.new.scan_specs(ignore: [])
+    results.flat_map { |result| result.advisory.identifiers }
+  end
+
+  # license_finder leaves out a gem that the Gemfile also names in an ignored group.
+  def self.shipped_without_license
+    command = %w[bundle exec license_finder report --quiet --format json]
+    report, = Open3.capture2(*command)
+    listed = JSON.parse(report, allow_duplicate_key: false).fetch("dependencies")
+    shipped = Bundler.definition.specs_for([:default])
+    shipped.map(&:name) - listed.map { |gem| gem.fetch("name") }
+  end
 end
 
 # RuboCop reports neither a file it leaves out, nor an exclusion that stopped being needed.
@@ -109,6 +126,27 @@ task :flay do
   abort "flay: total score #{flay.total}, must be 0"
 end
 
+# bundle-audit reports neither a database without advisories, nor an ignore that matches nothing.
+desc "Check the locked gems against the Ruby advisory database, and that every ignore is needed"
+task :audit do
+  require "bundler/audit/scanner"
+  sh "bundle", "exec", "bundle-audit", "update", "--quiet"
+  read = Bundler::Audit::Database.new.size
+  abort "#{read} advisories in the database, want #{ADVISORIES} or more" if read < ADVISORIES
+
+  stale = YAML.load_file(".bundler-audit.yml").fetch("ignore", []) - Gate.advisories_found
+  abort "bundle-audit ignores #{stale.join(", ")}, which no locked gem has" unless stale.empty?
+
+  sh "bundle", "exec", "bundle-audit", "check"
+end
+
+desc "Check every gem's license against the owner's list"
+task :licenses do
+  sh "bundle", "exec", "license_finder", "--quiet"
+  unread = Gate.shipped_without_license
+  abort "no license checked for #{unread.join(", ")}: an ignored group names it" if unread.any?
+end
+
 desc "Run mutato on its own library"
 task :mutants do
   # Specs tagged subprocess run mutato in another process: they cannot judge an
@@ -117,4 +155,4 @@ task :mutants do
   ruby "exe/mutato", "run", "lib", "--spec", specs
 end
 
-task default: %i[spec rubocop exclusions reek flay mutants]
+task default: %i[spec rubocop exclusions reek flay audit licenses mutants]
