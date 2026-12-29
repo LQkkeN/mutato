@@ -6,6 +6,14 @@ Notable changes for users of mutato. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `run` exits 2 also when no test reaches a mutant: uncovered, load-time or
+  unloaded. They used to exit 0, so a suite that ran no test at all passed.
+  They are listed under `UNREACHED`, and `--format` reports them. Accept known
+  ones with `Mutato.skip`.
+- The step summary's table names each mutant's outcome.
+
 ### Fixed
 
 - An endless method, `def x = ...`, is judged by the tests that call it, where

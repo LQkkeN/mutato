@@ -10,14 +10,23 @@ module Mutato
       end
 
       def exit_code(outcomes)
-        Mode.missed(outcomes).any? ? 2 : 0
+        Mode.survivors(outcomes).any? ? 2 : 0
       end
 
       def summary(outcomes)
-        lines = Mode.missed(outcomes).map do |outcome|
-          "  #{outcome.fetch(:id)}  #{outcome.fetch(:label)}#{flaky_note(outcome)}"
+        unreached = section("UNREACHED", Mode.unreached(outcomes)) do |outcome|
+          "  (#{outcome.fetch(:outcome)})"
         end
-        lines.empty? ? [] : ["\nMISSED:", *lines]
+        unreached + section("MISSED", Mode.missed(outcomes)) { |outcome| flaky_note(outcome) }
+      end
+
+      def section(title, outcomes)
+        return [] if outcomes.empty?
+
+        lines = outcomes.map do |outcome|
+          "  #{outcome.fetch(:id)}  #{outcome.fetch(:label)}#{yield(outcome)}"
+        end
+        ["\n#{title}:", *lines]
       end
 
       def flaky_note(outcome)

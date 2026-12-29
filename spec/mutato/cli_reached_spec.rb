@@ -41,6 +41,8 @@ RSpec.describe Mutato::CLI, :subprocess do
         it("finds #{what} #{outcome}") { expect(outcomes.fetch(place)).to eq(outcome) }
       end
 
+      it("exits 2") { expect(run.status.exitstatus).to eq(2) }
+
       it "credits no test with a call a hook made" do
         hooked = [*flags, "--config", "hooked.mutato.rb", "--only", "2ecb71c000aa"]
         run = FixtureRuns.run_in("reached", "run", "lib/endless.rb", *hooked)
