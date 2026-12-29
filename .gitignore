@@ -1,3 +1,4 @@
 /mutato.out/
 /pkg/
+/tmp/
 /spec/fixtures/*/mutato.out/

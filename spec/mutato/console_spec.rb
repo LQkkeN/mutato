@@ -39,12 +39,10 @@ RSpec.describe Mutato::Console do
   end
 
   it "ends the run with exit code 1 by default" do
-    expect { console.die("gone") }
-      .to raise_error(having_attributes(code: 1, message: "gone"))
+    expect { console.die("gone") }.to raise_error(having_attributes(code: 1, message: "gone"))
   end
 
   it "ends the run with the code it is given" do
-    expect { console.die("done", code: 3) }
-      .to raise_error(having_attributes(code: 3))
+    expect { console.die("done", code: 3) }.to raise_error(having_attributes(code: 3))
   end
 end

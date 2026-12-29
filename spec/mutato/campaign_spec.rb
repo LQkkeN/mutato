@@ -37,8 +37,7 @@ RSpec.describe Mutato::Campaign do
       let(:interrupt) { trap(signal, "DEFAULT") }
 
       it "ends the run" do
-        expect { interrupt.call }
-          .to raise_error(Mutato::Abort, "interrupted by #{signal}")
+        expect { interrupt.call }.to raise_error(Mutato::Abort, "interrupted by #{signal}")
       end
 
       it "reports what it has first" do

@@ -12,8 +12,7 @@ module Mutato
       module_function
 
       def find(args)
-        args.flat_map { |arg| matches(arg) }
-          .uniq
+        args.flat_map { |arg| matches(arg) }.uniq
       end
 
       def matches(arg)

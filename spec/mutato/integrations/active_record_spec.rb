@@ -29,32 +29,27 @@ RSpec.describe Mutato::Integrations::ActiveRecord do
   end
 
   it "disconnects a file database" do
-    expect { described_class.before_fork }
-      .to change(file, :disconnected).to(true)
+    expect { described_class.before_fork }.to change(file, :disconnected).to(true)
   end
 
   it "disconnects another adapter's" do
-    expect { described_class.before_fork }
-      .to change(other, :disconnected).to(true)
+    expect { described_class.before_fork }.to change(other, :disconnected).to(true)
   end
 
   it "keeps a named in-memory database open too" do
     named = StandInPool.new(%w[sqlite3 file:memdb1?cache=shared&mode=memory], raw: parent)
     allow(described_class).to receive(:pools).and_return([named])
-    expect { described_class.before_fork }
-      .not_to change(named, :disconnected)
+    expect { described_class.before_fork }.not_to change(named, :disconnected)
   end
 
   it "takes a file URI without mode=memory for a file" do
     named = StandInPool.new(%w[sqlite3 file:test.sqlite3?mode=rwc])
     allow(described_class).to receive(:pools).and_return([named])
-    expect { described_class.before_fork }
-      .to change(named, :disconnected).to(true)
+    expect { described_class.before_fork }.to change(named, :disconnected).to(true)
   end
 
   it "keeps the in-memory one open" do
-    expect { described_class.before_fork }
-      .not_to change(memory, :disconnected)
+    expect { described_class.before_fork }.not_to change(memory, :disconnected)
   end
 
   it "closes the snapshot an earlier fork left" do
@@ -103,8 +98,7 @@ RSpec.describe Mutato::Integrations::ActiveRecord do
     before { allow(SQLite3::Backup).to receive(:new).and_return(backup) }
 
     it "is refused" do
-      expect { described_class.before_fork }
-        .to raise_error(RuntimeError, /stopped short/)
+      expect { described_class.before_fork }.to raise_error(RuntimeError, /stopped short/)
     end
 
     it "is still finished" do

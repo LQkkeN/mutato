@@ -24,8 +24,7 @@ module Mutato
     end
 
     def skip_reason(qualified)
-      @skips.find { |skip| skip.pattern.match?(qualified) }
-        &.reason
+      @skips.find { |skip| skip.pattern.match?(qualified) }&.reason
     end
 
     def arid(*names)

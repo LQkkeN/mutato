@@ -11,6 +11,7 @@ require_relative "../lib/mutato"
 require_relative "../lib/mutato/cli"
 require_relative "support/fixture_runs"
 require_relative "support/one_test_suite"
+require_relative "support/recording"
 require_relative "support/records"
 require_relative "support/scratch"
 require_relative "support/signal_handlers"
@@ -21,6 +22,7 @@ RSpec.configure do |config|
   config.disable_monkey_patching!
   config.raise_errors_for_deprecations!
   config.raise_on_warning = true
+  config.fail_if_no_examples = true
   config.order = :random
   Kernel.srand(config.seed)
   config.expect_with(:rspec) do |expectations|

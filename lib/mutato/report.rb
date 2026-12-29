@@ -21,13 +21,11 @@ module Mutato
 
     def counts
       groups = @outcomes.group_by { |outcome| outcome.fetch(:outcome) }
-      groups.map { |name, list| "#{name} #{list.size}" }
-        .join(", ")
+      groups.map { |name, list| "#{name} #{list.size}" }.join(", ")
     end
 
     def mean
-      seconds = @outcomes.map { |outcome| outcome.fetch(:seconds) }
-        .select(&:positive?)
+      seconds = @outcomes.map { |outcome| outcome.fetch(:seconds) }.select(&:positive?)
       return "" if seconds.empty?
 
       format(", mean %<seconds>.2fs per executed mutant", seconds: seconds.sum / seconds.size)

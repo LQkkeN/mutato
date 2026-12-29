@@ -1,0 +1,26 @@
+---
+- - :permit
+  - MIT
+  - &1
+    :who:
+    :why: The owner's list
+    :versions: []
+    :when: 2026-12-29 20:03:30.474566000 Z
+- - :permit
+  - Apache 2.0
+  - *1
+- - :permit
+  - Simplified BSD
+  - *1
+- - :permit
+  - New BSD
+  - *1
+- - :permit
+  - ruby
+  - *1
+- - :ignore_group
+  - development
+  - :who:
+    :why: Development tools are not shipped
+    :versions: []
+    :when: 2026-12-29 20:03:30.753792000 Z

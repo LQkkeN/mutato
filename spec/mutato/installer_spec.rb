@@ -21,8 +21,7 @@ RSpec.describe Mutato::Installer do
   end
 
   it "redefines it without a warning, with warnings on" do
-    expect { described_class.install(add, arithmetic.fetch(:add)) }
-      .not_to output.to_stderr
+    expect { described_class.install(add, arithmetic.fetch(:add)) }.not_to output.to_stderr
   end
 
   it "leaves warnings on" do

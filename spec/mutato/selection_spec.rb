@@ -7,24 +7,12 @@ RSpec.describe Mutato::Selection do
 
   let(:paths) { %w[lib] }
   let(:flags) { [] }
-  let(:recorded) { FixtureRuns.path("mutants.txt") }
   let(:chosen) { selection.chosen(selection.mutations) }
 
   around { |example| FixtureRuns.within(&example) }
 
-  # The fixture's every mutant, with the lines whose tests judge it, as
-  # recorded. A change to what the generator makes of the fixture shows up
-  # here; when it is meant, run with RECORD=1 to record it again.
   it "makes of the fixture what it did when recorded" do
-    mutations = selection.mutations
-    listing = [
-      *mutations.map do |mutation|
-        FixtureRuns.recorded_line(mutation)
-      end,
-      *selection.summary(mutations)
-    ]
-    File.write(recorded, listing.join("\n") << "\n") if ENV.fetch("RECORD", nil)
-    expect(listing.join("\n")).to eq(File.read(recorded).chomp)
+    expect(Recording.listing).to eq(File.read(Recording::PATH))
   end
 
   it "names every skipped method in the summary" do
@@ -133,8 +121,7 @@ RSpec.describe Mutato::Selection do
 
     it "still refuses a diff that cannot be read" do
       with_diff = described_class.new(paths, Mutato::Options.parse(["--diff", "mutants.txt"]))
-      expect { with_diff.mutations }
-        .to raise_error(Mutato::Abort, /no unified diff/)
+      expect { with_diff.mutations }.to raise_error(Mutato::Abort, /no unified diff/)
     end
 
     it "says so" do

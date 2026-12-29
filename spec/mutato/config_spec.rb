@@ -36,8 +36,7 @@ RSpec.describe Mutato::Config do
     end
 
     it "runs nothing for a name without hooks" do
-      expect { config.run_hooks(:before_fork) }
-        .not_to change(config, :hooks)
+      expect { config.run_hooks(:before_fork) }.not_to change(config, :hooks)
     end
   end
 end

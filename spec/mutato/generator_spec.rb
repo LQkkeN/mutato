@@ -107,10 +107,7 @@ RSpec.describe Mutato::Generator do
     end
 
     it "selects the tests for an element through its whole statement" do
-      expect(
-        mutations.find { |mutation| mutation.description == "drop `1`" }
-        .span
-      ).to eq(4..7)
+      expect(mutations.find { |mutation| mutation.description == "drop `1`" }.span).to eq(4..7)
     end
 
     it "deletes a heredoc whole" do
