@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "bundler/gem_tasks"
+require "json"
 require "open3"
 require "reek/rake/task"
 require "rspec/core/rake_task"
@@ -9,10 +10,24 @@ require "yaml"
 
 SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
   .exclude("spec/fixtures/**/*")
+# Today's count: raise it with the specs.
+EXAMPLES = 690
+# Each wins over the project's own options, and may hold --dry-run or --only.
+%w[SPEC_OPTS RUBOCOP_OPTS REEK_CFG REEK_OPTS REEK_SRC].each { |name| ENV.delete(name) }
 
 # The fixture project's own specs are run by mutato, not by rake.
 RSpec::Core::RakeTask.new(:spec) do |task|
   task.exclude_pattern = "spec/fixtures/**/*_spec.rb"
+  # The project's own options alone, not those at home or in .rspec-local.
+  task.rspec_opts = "--options .rspec --format progress --format json --out tmp/spec.json"
+end
+# RSpec exits 0 with examples pending, left out, or no longer found.
+desc "Check that every example passed, and that none is gone"
+task :spec do
+  report = JSON.parse(File.read("tmp/spec.json"), allow_duplicate_key: false)
+  passed, others = report.fetch("examples").partition { |one| one.fetch("status") == "passed" }
+  abort "#{others.size} examples did not pass" if others.any?
+  abort "#{passed.size} examples passed, want #{EXAMPLES} or more" if passed.size < EXAMPLES
 end
 RuboCop::RakeTask.new do |task|
   # Otherwise a .rubocop.yml further down decides for the files beside it.
