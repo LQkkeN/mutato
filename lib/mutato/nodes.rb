@@ -6,12 +6,6 @@ module Mutato
   module Nodes
     BLOCKS = [Prism::BlockNode, Prism::LambdaNode].freeze
     CONDITIONALS = [Prism::IfNode, Prism::UnlessNode].freeze
-    HEREDOC_CAPABLE = [
-      Prism::StringNode,
-      Prism::InterpolatedStringNode,
-      Prism::XStringNode,
-      Prism::InterpolatedXStringNode
-    ].freeze
     LITERALS = [
       Prism::StringNode,
       Prism::SymbolNode,
@@ -22,7 +16,6 @@ module Mutato
       Prism::FalseNode
     ].freeze
     public_constant :BLOCKS, :CONDITIONALS, :LITERALS
-    private_constant :HEREDOC_CAPABLE
 
     module_function
 
@@ -46,6 +39,11 @@ module Mutato
     def statements_of(body)
       body = body.statements if body.is_a?(Prism::BeginNode)
       body.body if body.is_a?(Prism::StatementsNode)
+    end
+
+    # Only `a ? b : c` has no `if`.
+    def ternary?(node)
+      node.is_a?(Prism::IfNode) && node.if_keyword_loc.nil?
     end
 
     def else_less?(node)
@@ -118,22 +116,6 @@ module Mutato
       message = call.message_loc
       call.receiver && message && call.opening_loc.nil? &&
         arguments_of(call).size == 1 && message.slice == call.name.to_s
-    end
-
-    # A heredoc's body lies below its statement and goes with it; the terminator's newline stays.
-    def extent(node, source)
-      location = node.location
-      start = location.start_offset
-      stop = [location.end_offset, *heredoc_ends(node)].max
-      stop -= 1 if source.getbyte(stop - 1) == "\n".ord
-      [start, stop - start]
-    end
-
-    def heredoc_ends(node)
-      heredocs = each_node(node).select do |inner|
-        one_of?(inner, HEREDOC_CAPABLE) && inner.heredoc?
-      end
-      heredocs.map { |heredoc| heredoc.closing_loc.end_offset }
     end
 
     def compact(text)

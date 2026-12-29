@@ -70,7 +70,11 @@ module Mutato
     end
 
     def visit_other(node)
-      visit_children(node) unless Genres.mutate(self, node) == :stop
+      return if Genres.mutate(self, node) == :stop
+
+      cursor = walk.cursor
+      cursor = cursor.inside_ternary if Nodes.ternary?(node)
+      with_cursor(cursor) { visit_children(node) }
     end
 
     def visit_children(node)

@@ -6,6 +6,13 @@ Notable changes for users of mutato. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Tested code no longer comes out uncovered when it is a statement with a
+  heredoc that starts with an interpolation, or, on Ruby 3.2 and 3.3, an arm of
+  a ternary over several lines. On every Ruby, such an arm that no test takes is
+  now missed, as on one line, where it was uncovered.
+
 ## [0.2.1] - 2026-10-05
 
 ### Security

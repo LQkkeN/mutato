@@ -143,6 +143,32 @@ RSpec.describe Mutato::Generator do
     end
   end
 
+  context "with code whose line events are not on its own lines" do
+    subject(:generator) { described_class.read(FixtureRuns.path("../reached/lib/reached.rb")) }
+
+    def mutant(description)
+      mutations.find { |mutation| mutation.description == description }
+    end
+
+    {
+      "a heredoc's statement" => ["replace `+` with `-`", 5..7],
+      "a heredoc's statement in a block" => ["replace `*` with `/`", 13..15],
+      "a ternary around its first arm" => ["delete statement `x + 3`", 26..28],
+      "a ternary around its second arm" => ["delete statement `x - 4`", 26..28]
+    }.each do |what, (description, lines)|
+      it("takes the lines of #{what}") { expect(mutant(description).span).to eq(lines) }
+    end
+
+    it "takes the heredoc's lines for the statement around a block" do
+      expect(mutant("delete statement `line.strip + \"!\"`").outer_lines).to eq(20..22)
+    end
+
+    it "takes a statement's own lines in a block inside an arm" do
+      inside = mutant("delete statement `item + 5`")
+      expect([inside.span, inside.outer_lines]).to eq([35..35, 32..36])
+    end
+  end
+
   context "with every construct the generator treats specially" do
     subject(:generator) { described_class.read(FixtureRuns.path("lib/more.rb")) }
 
