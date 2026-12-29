@@ -13,7 +13,7 @@ When a change to the generator changes what it makes of the fixture, the
 recorded listing fails. Record it again and review the diff:
 
 ```sh
-RECORD=1 bundle exec rspec spec/mutato/selection_spec.rb
+bundle exec rake record
 git diff spec/fixtures/calc/mutants.txt
 ```
 

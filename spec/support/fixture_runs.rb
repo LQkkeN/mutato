@@ -35,15 +35,6 @@ module FixtureRuns
     File.read(path("clamp.diff"))
   end
 
-  # A mutant with the lines whose tests judge it, as the recorded listing has it.
-  def recorded_line(mutation)
-    outer = mutation.outer_lines
-    blocks = mutation.subject.block_lines
-    via = " via #{outer.begin}-#{outer.end}" if outer
-    span = "lines #{mutation.start_line}-#{mutation.end_line}#{via}"
-    "#{mutation.listing}  #{span}#{" blocks #{blocks.join(",")}" if blocks.any?}"
-  end
-
   def call(key)
     @runs ||= {}
     @runs[key] ||= capture(key)

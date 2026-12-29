@@ -29,6 +29,12 @@ task :spec do
   abort "#{others.size} examples did not pass" if others.any?
   abort "#{passed.size} examples passed, want #{EXAMPLES} or more" if passed.size < EXAMPLES
 end
+
+desc "Record what mutato makes of the calc fixture; git then shows what changed"
+task :record do
+  require_relative "spec/support/recording"
+  File.write(Recording::PATH, Recording.listing)
+end
 RuboCop::RakeTask.new do |task|
   # Otherwise a .rubocop.yml further down decides for the files beside it.
   task.options = %w[--config .rubocop.yml]
