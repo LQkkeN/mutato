@@ -16,7 +16,7 @@ LISTED, GIT = Open3.capture2("git", "ls-files", "-z", "-co", "--exclude-standard
 abort "git lists no files" unless GIT.success?
 SOURCES = FileList[*LISTED.split("\0")].existing
 # Today's count: raise it with the specs, at the latest when there are a tenth more.
-EXAMPLES = 697
+EXAMPLES = 701
 # Just below today's 1632: the database rarely shrinks.
 ADVISORIES = 1600
 

@@ -192,6 +192,12 @@ RSpec.describe Mutato::CLI, :subprocess do
     it("prints the version") { expect(run.stdout).to eq("mutato #{Mutato::VERSION}\n") }
   end
 
+  context "without the development gems, as where only mutato is installed" do
+    let(:run) { FixtureRuns.run("list", "lib", env: { "BUNDLE_WITHOUT" => "development" }) }
+
+    it("succeeds") { expect(run.status).to be_success }
+  end
+
   context "with coverage already running, as under a coverage tool" do
     let(:early) { File.expand_path("../support/coverage_first.rb", __dir__) }
     let(:run) do
