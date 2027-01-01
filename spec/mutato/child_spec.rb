@@ -6,8 +6,7 @@ RSpec.describe Mutato::Child do
   let!(:pid_file) { File.join(Scratch.dir, "pid") }
   let(:alive) do
     lambda do |pid|
-      Process.kill(0, pid)
-      true
+      Process.kill(0, pid) == 1
     rescue Errno::ESRCH
       false
     end

@@ -9,8 +9,8 @@ require "rubocop/rake_task"
 
 SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
   .exclude("spec/fixtures/**/*")
-# Today's count: raise it with the specs.
-EXAMPLES = 690
+# Today's count: raise it with the specs, at the latest when there are a tenth more.
+EXAMPLES = 697
 # Just below today's 1632: the database rarely shrinks.
 ADVISORIES = 1600
 
@@ -18,6 +18,8 @@ ADVISORIES = 1600
 RSpec::Core::RakeTask.new(:spec) do |task|
   task.exclude_pattern = "spec/fixtures/**/*_spec.rb"
   task.rspec_opts = "--format progress --format json --out tmp/spec.json"
+  # Ahead of .rspec, which loads spec_helper and its helpers.
+  task.ruby_opts = "-r./spec/every_line_runs.rb"
 end
 # RSpec exits 0 with examples pending, left out, or no longer found.
 desc "Check that every example passed, and that none is gone"
@@ -25,7 +27,9 @@ task :spec do
   report = JSON.parse(File.read("tmp/spec.json"), allow_duplicate_key: false)
   passed, others = report.fetch("examples").partition { |one| one.fetch("status") == "passed" }
   abort "#{others.size} examples did not pass" if others.any?
-  abort "#{passed.size} examples passed, want #{EXAMPLES} or more" if passed.size < EXAMPLES
+  next if passed.size.between?(EXAMPLES, (EXAMPLES * 11).ceildiv(10))
+
+  abort "#{passed.size} examples passed, want #{EXAMPLES} or up to a tenth more"
 end
 
 desc "Record what mutato makes of the calc fixture; git then shows what changed"
