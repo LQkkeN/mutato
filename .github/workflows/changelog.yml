@@ -20,8 +20,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: ShellCheck the hooks
-        run: shellcheck .githooks/*
+      - name: ShellCheck the scripts
+        run: git ls-files -z .githooks '*.sh' | xargs -0 shellcheck
       - name: Lint the workflows
         env:
           VERSION: 1.7.12

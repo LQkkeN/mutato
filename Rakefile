@@ -7,8 +7,14 @@ require "reek/rake/task"
 require "rspec/core/rake_task"
 require "rubocop/rake_task"
 
-SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
-  .exclude("spec/fixtures/**/*")
+# Otherwise only ASCII can be read where the locale is C, as in a bare container.
+Encoding.default_external = Encoding::UTF_8
+# Every Ruby file git does not ignore, in any folder, the hidden ones too. The fixtures are the
+# specs' input.
+WANTED = %w[*.rb *.gemspec exe/* Rakefile Gemfile :!vendor :!spec/fixtures].freeze
+LISTED, GIT = Open3.capture2("git", "ls-files", "-z", "-co", "--exclude-standard", "--", *WANTED)
+abort "git lists no files" unless GIT.success?
+SOURCES = FileList[*LISTED.split("\0")].existing
 # Today's count: raise it with the specs, at the latest when there are a tenth more.
 EXAMPLES = 697
 # Just below today's 1632: the database rarely shrinks.
@@ -39,40 +45,81 @@ task :record do
 end
 RuboCop::RakeTask.new do |task|
   # Otherwise a .rubocop.yml further down decides for the files beside it.
-  task.options = %w[--config .rubocop.yml]
+  # It exits 0 on an offense whose cop has the severity info.
+  task.options = %w[--config .rubocop.yml --fail-level info]
 end
 Reek::Rake::Task.new do |task|
   task.source_files = SOURCES
 end
+# Reek passes over a file whose name does not end in .rb, without a word.
+desc "Check for code smells where the name does not say Ruby"
+task :reek do
+  SOURCES.reject { |path| path.end_with?(".rb") }.each do |path|
+    sh "bundle", "exec", "reek", "--stdin-filename", path, in: path
+  end
+end
 
 # What the gate checks that the tools do not check themselves.
 module Gate
+  # What git finds in the files it does not ignore, a new one too.
+  def self.grep(*)
+    command = %w[git -c core.quotePath=off grep --untracked -I]
+    found, errors, status = Open3.capture3(*command, *)
+    # It exits 1 when it finds nothing.
+    abort "git grep: #{errors}" if status.exitstatus > 1
+
+    found.lines(chomp: true)
+  end
+
+  # Each file with a #! that no tool reads. ShellCheck reads *.sh and .githooks in CI: the
+  # Changelog workflow names the same.
+  def self.scripts_unread
+    others = grep("-l", "", "--", *%w[:!*.sh :!.githooks :!vendor :!spec/fixtures]) - SOURCES.to_a
+    others.select { |path| File.binread(path, 80).match?(%r{\A#! */}) }
+  end
+
   def self.files_inspected
     command = %w[bundle exec rubocop --config .rubocop.yml --list-target-files]
-    files, = Open3.capture2(*command)
+    files, errors, status = Open3.capture3(*command)
+    # Of a setting it drops, such as a misspelled one, RuboCop only warns. The shell warns of a
+    # locale the machine lacks.
+    warned = errors.lines.grep_v(/setlocale/)
+    abort "listing RuboCop's files printed: #{errors}" unless status.success? && warned.empty?
+
     files.lines(chomp: true)
   end
 
   # license_finder leaves out a gem that the Gemfile also names in an ignored group.
   def self.shipped_without_license
+    Bundler.definition.specs_for([:default]).map(&:name) - names_with_license
+  end
+
+  def self.names_with_license
     command = %w[bundle exec license_finder report --quiet --format json]
     report, = Open3.capture2(*command)
-    listed = JSON.parse(report, allow_duplicate_key: false).fetch("dependencies")
-    shipped = Bundler.definition.specs_for([:default])
-    shipped.map(&:name) - listed.map { |gem| gem.fetch("name") }
+    gems = JSON.parse(report, allow_duplicate_key: false).fetch("dependencies")
+    gems.map { |gem| gem.fetch("name") }
   end
 end
 
-desc "Check that RuboCop reads every file"
+desc "Check that RuboCop reads every file, RSpec every spec, and some tool every #! script"
 task :files do
-  unread = SOURCES.to_a - Gate.files_inspected
-  abort "RuboCop leaves out #{unread.join(", ")}: mend AllCops or SOURCES" if unread.any?
+  inspected = Gate.files_inspected
+  unread = (SOURCES.to_a - inspected) | (inspected - SOURCES.to_a)
+  abort "AllCops or WANTED leaves out #{unread.join(", ")}: mend it" if unread.any?
+
+  lost = SOURCES.grep(/_spec\.rb\z/).grep_v(%r{\Aspec/})
+  abort "RSpec runs spec/ alone: move #{lost.join(", ")} there" if lost.any?
+
+  scripts = Gate.scripts_unread
+  abort "no tool reads #{scripts.join(", ")}: name it *.sh, or lint its language" if scripts.any?
 end
 
 desc "Check for duplicated code"
 task :flay do
   require "flay"
-  flay = Flay.run(SOURCES.to_a)
+  # A copy, since it empties the list it is given.
+  flay = Flay.run(SOURCES.to_a.dup)
   flay.analyze
   next if flay.total.zero?
 
