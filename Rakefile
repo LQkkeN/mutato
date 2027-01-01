@@ -71,6 +71,13 @@ module Gate
     found.lines(chomp: true)
   end
 
+  # Each comment that switches a check off; Reek obeys one behind other words too. RuboCop refuses
+  # its own.
+  def self.switches
+    comment = "#(.*:reek:[A-Za-z]| *:nocov:| *shellcheck +[a-z-]+=).*"
+    grep("-oE", comment, "--", ":!exceptions.txt", ":!*.md", ":!vendor")
+  end
+
   # Each file with a #! that no tool reads. ShellCheck reads *.sh and .githooks in CI: the
   # Changelog workflow names the same.
   def self.scripts_unread
@@ -115,6 +122,17 @@ task :files do
   abort "no tool reads #{scripts.join(", ")}: name it *.sh, or lint its language" if scripts.any?
 end
 
+desc "Compare the comments that switch a check off with exceptions.txt, where a reviewer sees them"
+task :exceptions do
+  found = Gate.switches.tally
+  listed = File.foreach("exceptions.txt", chomp: true).tally
+  next if found == listed
+
+  (found.to_a - listed.to_a).each { |line, times| puts "in the code, #{times} x: #{line}" }
+  (listed.to_a - found.to_a).each { |line, times| puts "in exceptions.txt, #{times} x: #{line}" }
+  abort "an exception is new, changed or gone: look at it, then bring exceptions.txt in line"
+end
+
 desc "Check for duplicated code"
 task :flay do
   require "flay"
@@ -153,4 +171,4 @@ task :mutants do
   ruby "exe/mutato", "run", "lib", "--spec", specs
 end
 
-task default: %i[spec rubocop files reek flay audit licenses mutants]
+task default: %i[spec rubocop files exceptions reek flay audit licenses mutants]
