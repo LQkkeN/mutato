@@ -11,6 +11,3 @@ detectors:
       - StandInPool # the name of the method it stands in for
   FeatureEnvy:
     enabled: false # a visitor over Prism's tree works on nodes it cannot give methods to
-
-exclude_paths:
-  - spec/fixtures

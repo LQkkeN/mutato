@@ -20,26 +20,42 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: ShellCheck the hooks
-        run: shellcheck .githooks/*
+      - name: ShellCheck the scripts
+        run: git ls-files -z .githooks '*.sh' | xargs -0 shellcheck
+      - name: Lint the workflows
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive=actionlint_${VERSION}_linux_amd64.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 --retry-all-errors "https://github.com/rhysd/actionlint/releases/download/v$VERSION/$archive"
+          sha256sum --check --strict <<<"$SHA256  $archive"
+          tar -xzf "$archive" actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint"
       - name: Code that ships comes with a changelog line
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'no changelog') }}
         run: |
-          changed=$(git diff --name-only "$BASE...$HEAD_SHA")
-          if grep -qE '^(lib/|exe/|mutato\.gemspec)' <<<"$changed"; then
-            grep -qx CHANGELOG.md <<<"$changed" || {
-              echo "Add a line under [Unreleased] in CHANGELOG.md, or label the PR 'no changelog'."
-              exit 1
-            }
-          fi
+          changed() { git diff --name-only --no-renames "$@"; }
+          shipped=$(changed "$BASE...$HEAD_SHA" -- lib exe mutato.gemspec)
+          changelog=$(changed --diff-filter=d "$BASE...$HEAD_SHA" -- CHANGELOG.md)
+          [ -z "$shipped" ] || [ -n "$changelog" ] || {
+            echo "Add a line under [Unreleased] in CHANGELOG.md, or label the PR 'no changelog'."
+            exit 1
+          }
       - name: A new version comes with its changelog heading
         run: |
           fork=$(git merge-base "$BASE" "$HEAD_SHA")
           # A first version file has no earlier version to move on from.
           git cat-file -e "$fork:lib/mutato/version.rb" 2>/dev/null || exit 0
           git diff --quiet "$fork" "$HEAD_SHA" -- lib/mutato/version.rb && exit 0
-          version=$(git show "$HEAD_SHA:lib/mutato/version.rb" | grep -o '[0-9]\+\.[0-9]\+\.[0-9]\+')
-          git show "$HEAD_SHA:CHANGELOG.md" | grep -qF "## [$version] - " || {
-            echo "Version $version needs a '## [$version] - YYYY-MM-DD' heading in CHANGELOG.md."
+          version=$(git show "$HEAD_SHA:lib/mutato/version.rb" | sed -nE 's/^ *VERSION = "([^"]+)".*/\1/p')
+          [ -n "$version" ] || { echo "lib/mutato/version.rb has no VERSION = \"x.y.z\"."; exit 1; }
+          # The release takes its notes the same way.
+          notes=$(git show "$HEAD_SHA:CHANGELOG.md" |
+            awk -v version="$version" -f .github/release-notes.awk)
+          [ -n "$notes" ] || {
+            echo "Version $version needs '## [$version] - YYYY-MM-DD' and its changes in CHANGELOG.md."
             exit 1
           }

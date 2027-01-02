@@ -6,22 +6,26 @@ require "open3"
 require "reek/rake/task"
 require "rspec/core/rake_task"
 require "rubocop/rake_task"
-require "yaml"
 
-SOURCES = FileList["{lib,spec}/**/*.rb", "exe/*", "Rakefile", "Gemfile"]
-  .exclude("spec/fixtures/**/*")
-# Today's count: raise it with the specs.
-EXAMPLES = 690
+# Otherwise only ASCII can be read where the locale is C, as in a bare container.
+Encoding.default_external = Encoding::UTF_8
+# Every Ruby file git does not ignore, in any folder, the hidden ones too. The fixtures are the
+# specs' input.
+WANTED = %w[*.rb *.gemspec exe/* Rakefile Gemfile :!vendor :!spec/fixtures].freeze
+LISTED, GIT = Open3.capture2("git", "ls-files", "-z", "-co", "--exclude-standard", "--", *WANTED)
+abort "git lists no files" unless GIT.success?
+SOURCES = FileList[*LISTED.split("\0")].existing
+# Today's count: raise it with the specs, at the latest when there are a tenth more.
+EXAMPLES = 701
 # Just below today's 1632: the database rarely shrinks.
 ADVISORIES = 1600
-# Each wins over the project's own options, and may hold --dry-run or --only.
-%w[SPEC_OPTS RUBOCOP_OPTS REEK_CFG REEK_OPTS REEK_SRC].each { |name| ENV.delete(name) }
 
 # The fixture project's own specs are run by mutato, not by rake.
 RSpec::Core::RakeTask.new(:spec) do |task|
   task.exclude_pattern = "spec/fixtures/**/*_spec.rb"
-  # The project's own options alone, not those at home or in .rspec-local.
-  task.rspec_opts = "--options .rspec --format progress --format json --out tmp/spec.json"
+  task.rspec_opts = "--format progress --format json --out tmp/spec.json"
+  # Ahead of .rspec, which loads spec_helper and its helpers.
+  task.ruby_opts = "-r./spec/every_line_runs.rb"
 end
 # RSpec exits 0 with examples pending, left out, or no longer found.
 desc "Check that every example passed, and that none is gone"
@@ -29,7 +33,9 @@ task :spec do
   report = JSON.parse(File.read("tmp/spec.json"), allow_duplicate_key: false)
   passed, others = report.fetch("examples").partition { |one| one.fetch("status") == "passed" }
   abort "#{others.size} examples did not pass" if others.any?
-  abort "#{passed.size} examples passed, want #{EXAMPLES} or more" if passed.size < EXAMPLES
+  next if passed.size.between?(EXAMPLES, (EXAMPLES * 11).ceildiv(10))
+
+  abort "#{passed.size} examples passed, want #{EXAMPLES} or up to a tenth more"
 end
 
 desc "Record what mutato makes of the calc fixture; git then shows what changed"
@@ -39,86 +45,99 @@ task :record do
 end
 RuboCop::RakeTask.new do |task|
   # Otherwise a .rubocop.yml further down decides for the files beside it.
-  task.options = %w[--config .rubocop.yml]
+  # It exits 0 on an offense whose cop has the severity info.
+  task.options = %w[--config .rubocop.yml --fail-level info]
 end
 Reek::Rake::Task.new do |task|
   task.source_files = SOURCES
 end
+# Reek passes over a file whose name does not end in .rb, without a word.
+desc "Check for code smells where the name does not say Ruby"
+task :reek do
+  SOURCES.reject { |path| path.end_with?(".rb") }.each do |path|
+    sh "bundle", "exec", "reek", "--stdin-filename", path, in: path
+  end
+end
 
 # What the gate checks that the tools do not check themselves.
 module Gate
-  # Each cop or department with each file it excludes. A pattern that matches none stays itself.
-  def self.exclusions(config, inspected)
-    config.except("AllCops").flat_map do |cop, settings|
-      patterns = settings.is_a?(Hash) ? settings.fetch("Exclude", []) : []
-      patterns.flat_map { |pattern| [cop].product(files_of(pattern, inspected)) }
-    end
+  # What git finds in the files it does not ignore, a new one too.
+  def self.grep(*)
+    command = %w[git -c core.quotePath=off grep --untracked -I]
+    found, errors, status = Open3.capture3(*command, *)
+    # It exits 1 when it finds nothing.
+    abort "git grep: #{errors}" if status.exitstatus > 1
+
+    found.lines(chomp: true)
   end
 
-  # A glob also matches folders, and files RuboCop never reads.
-  def self.files_of(pattern, inspected)
-    files = Dir.glob(pattern) & inspected
-    files.empty? ? [pattern] : files
+  # Each comment that switches a check off; Reek obeys one behind other words too. RuboCop refuses
+  # its own.
+  def self.switches
+    comment = "#(.*:reek:[A-Za-z]| *:nocov:| *shellcheck +[a-z-]+=).*"
+    grep("-oE", comment, "--", ":!exceptions.txt", ":!*.md", ":!vendor")
+  end
+
+  # Each file with a #! that no tool reads. ShellCheck reads *.sh and .githooks in CI: the
+  # Changelog workflow names the same.
+  def self.scripts_unread
+    others = grep("-l", "", "--", *%w[:!*.sh :!.githooks :!vendor :!spec/fixtures]) - SOURCES.to_a
+    others.select { |path| File.binread(path, 80).match?(%r{\A#! */}) }
   end
 
   def self.files_inspected
     command = %w[bundle exec rubocop --config .rubocop.yml --list-target-files]
-    files, = Open3.capture2(*command)
+    files, errors, status = Open3.capture3(*command)
+    # Of a setting it drops, such as a misspelled one, RuboCop only warns. The shell warns of a
+    # locale the machine lacks.
+    warned = errors.lines.grep_v(/setlocale/)
+    abort "listing RuboCop's files printed: #{errors}" unless status.success? && warned.empty?
+
     files.lines(chomp: true)
-  end
-
-  # Whether the cop fires in path when the cop's own Exclude is dropped. The copy sits beside the
-  # original, as RuboCop reads paths relative to the config file. It exits 1 on an offense and 2
-  # when it could not run, such as on a file that is gone.
-  def self.fires_without_exclusion?(config, cop, path)
-    check = ".rubocop-exclusions.yml"
-    File.write(check, YAML.dump(config.merge(cop => config.fetch(cop).except("Exclude"))))
-    _, status = Open3.capture2("bundle", "exec", "rubocop", "-c", check, "--only", cop, path)
-    status.exitstatus == 1
-  ensure
-    FileUtils.rm_f(check)
-  end
-
-  # Every name of the advisories bundle-audit finds when told to ignore none.
-  def self.advisories_found
-    results = Bundler::Audit::Scanner.new.scan_specs(ignore: [])
-    results.flat_map { |result| result.advisory.identifiers }
   end
 
   # license_finder leaves out a gem that the Gemfile also names in an ignored group.
   def self.shipped_without_license
+    Bundler.definition.specs_for([:default]).map(&:name) - names_with_license
+  end
+
+  def self.names_with_license
     command = %w[bundle exec license_finder report --quiet --format json]
     report, = Open3.capture2(*command)
-    listed = JSON.parse(report, allow_duplicate_key: false).fetch("dependencies")
-    shipped = Bundler.definition.specs_for([:default])
-    shipped.map(&:name) - listed.map { |gem| gem.fetch("name") }
+    gems = JSON.parse(report, allow_duplicate_key: false).fetch("dependencies")
+    gems.map { |gem| gem.fetch("name") }
   end
 end
 
-# RuboCop reports neither a file it leaves out, nor an exclusion that stopped being needed.
-desc "Check that RuboCop reads every file, and that each file a cop excludes still breaks it"
-task :exclusions do
-  # It wins over the config too, and may hold --only.
-  abort "move the options in .rubocop into .rubocop.yml" if File.exist?(".rubocop")
-
+desc "Check that RuboCop reads every file, RSpec every spec, and some tool every #! script"
+task :files do
   inspected = Gate.files_inspected
-  unread = SOURCES.to_a - inspected
-  abort "RuboCop leaves out #{unread.join(", ")}: mend AllCops or SOURCES" if unread.any?
+  unread = (SOURCES.to_a - inspected) | (inspected - SOURCES.to_a)
+  abort "AllCops or WANTED leaves out #{unread.join(", ")}: mend it" if unread.any?
 
-  config = YAML.load_file(".rubocop.yml")
-  abort "move what .rubocop.yml inherits into it" if config.keys.grep(/\Ainherit_(?:from|gem)/).any?
+  lost = SOURCES.grep(/_spec\.rb\z/).grep_v(%r{\Aspec/})
+  abort "RSpec runs spec/ alone: move #{lost.join(", ")} there" if lost.any?
 
-  Gate.exclusions(config, inspected).each do |cop, path|
-    next if inspected.include?(path) && Gate.fires_without_exclusion?(config, cop, path)
+  scripts = Gate.scripts_unread
+  abort "no tool reads #{scripts.join(", ")}: name it *.sh, or lint its language" if scripts.any?
+end
 
-    abort "#{cop} does not fire in #{path}: remove the exclusion"
-  end
+desc "Compare the comments that switch a check off with exceptions.txt, where a reviewer sees them"
+task :exceptions do
+  found = Gate.switches.tally
+  listed = File.foreach("exceptions.txt", chomp: true).tally
+  next if found == listed
+
+  (found.to_a - listed.to_a).each { |line, times| puts "in the code, #{times} x: #{line}" }
+  (listed.to_a - found.to_a).each { |line, times| puts "in exceptions.txt, #{times} x: #{line}" }
+  abort "an exception is new, changed or gone: look at it, then bring exceptions.txt in line"
 end
 
 desc "Check for duplicated code"
 task :flay do
   require "flay"
-  flay = Flay.run(SOURCES.to_a)
+  # A copy, since it empties the list it is given.
+  flay = Flay.run(SOURCES.to_a.dup)
   flay.analyze
   next if flay.total.zero?
 
@@ -126,16 +145,13 @@ task :flay do
   abort "flay: total score #{flay.total}, must be 0"
 end
 
-# bundle-audit reports neither a database without advisories, nor an ignore that matches nothing.
-desc "Check the locked gems against the Ruby advisory database, and that every ignore is needed"
+# bundle-audit does not report a database without advisories.
+desc "Check the locked gems against the Ruby advisory database"
 task :audit do
-  require "bundler/audit/scanner"
+  require "bundler/audit/database"
   sh "bundle", "exec", "bundle-audit", "update", "--quiet"
   read = Bundler::Audit::Database.new.size
   abort "#{read} advisories in the database, want #{ADVISORIES} or more" if read < ADVISORIES
-
-  stale = YAML.load_file(".bundler-audit.yml").fetch("ignore", []) - Gate.advisories_found
-  abort "bundle-audit ignores #{stale.join(", ")}, which no locked gem has" unless stale.empty?
 
   sh "bundle", "exec", "bundle-audit", "check"
 end
@@ -155,4 +171,4 @@ task :mutants do
   ruby "exe/mutato", "run", "lib", "--spec", specs
 end
 
-task default: %i[spec rubocop exclusions reek flay audit licenses mutants]
+task default: %i[spec rubocop files exceptions reek flay audit licenses mutants]

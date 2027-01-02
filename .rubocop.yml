@@ -5,16 +5,19 @@ plugins:
   - rubocop-rake
   - rubocop-rspec
 
-# Without this, an Exclude list replaces RuboCop's defaults (tmp, vendor, node_modules, .git).
+# Without this, a list replaces RuboCop's defaults, such as tmp and vendor for Exclude.
 inherit_mode:
   merge:
     - Exclude
+    - Include
 
 AllCops:
   TargetRubyVersion: 3.2
   EnabledByDefault: true
   NewCops: enable
   SuggestExtensions: false
+  Include:
+    - .*.rb # RuboCop passes over hidden files, such as .mutato.rb
   Exclude:
     - spec/fixtures/**/* # mutation targets; specs pin their line numbers
 
